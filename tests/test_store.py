@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -79,6 +80,30 @@ class StoreTests(unittest.TestCase):
         self.store.seed_demo()
         self.assertGreaterEqual(len(first), 5)
         self.assertEqual(first, self.store.logs("demo-patient"))
+
+    def test_directory_counts_and_save_times(self):
+        self.store.add(self.entry(timestamp="2020-01-01T00:00:00Z"))
+        self.store.add(self.entry(timestamp="2020-01-02T00:00:00Z"))
+        self.store.add(self.entry(patient_id="patient-2"))
+        patients = {p["patient_id"]: p for p in self.store.patients()}
+        self.assertEqual(patients["patient-1"]["entry_count"], 2)
+        self.assertEqual(patients["patient-2"]["entry_count"], 1)
+        self.assertGreater(patients["patient-1"]["last_updated"], "2020-01-02")
+
+    def test_existing_database_migrates_without_losing_logs(self):
+        old = Path(self.temp.name) / "old.sqlite3"
+        with sqlite3.connect(old) as db:
+            db.execute("CREATE TABLE symptom_logs (id INTEGER PRIMARY KEY, patient_id TEXT, description TEXT, severity INTEGER, timestamp TEXT)")
+            db.execute("INSERT INTO symptom_logs VALUES (1, 'old-patient', 'Pain', 4, '2026-12-01T10:00:00.000000Z')")
+        migrated = Store(old)
+        self.assertEqual(migrated.logs("old-patient")[0]["description"], "Pain")
+        self.assertEqual(migrated.patients()[0]["last_updated"], "2026-12-01T10:00:00.000000Z")
+
+    def test_short_trend_window(self):
+        logs = [{"timestamp": "2026-12-10T00:00:00Z", "severity": 9},
+                {"timestamp": "2026-12-19T00:00:00Z", "severity": 3}]
+        result = daily_trends(logs, datetime(2026, 12, 19, tzinfo=timezone.utc), window=7)
+        self.assertEqual(result, [{"date": "2026-12-19", "average": 3.0, "count": 1}])
 
 
 if __name__ == "__main__":

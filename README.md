@@ -12,7 +12,7 @@ python3 -m healthtrack.server
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Stop the server with Ctrl+C.
 
-The first run creates `data/healthtrack.sqlite3` and seeds the **demo-patient** journal with 12 fictional entries relative to the current date. Data persists across restarts. Use the patient selector at the bottom of the sidebar to open a different journal. An unknown ID starts with an empty history.
+The first run creates `data/healthtrack.sqlite3` and seeds the **demo-patient** journal with 12 fictional entries relative to the current date. Data persists across restarts. Use **Patients** in the sidebar or the patient selector to browse saved journals. Search the scrollable directory by ID, see entry counts and last update times, or open a new ID. A new ID appears after its first saved entry.
 
 Optional arguments
 
@@ -25,7 +25,10 @@ python3 -m healthtrack.server --no-demo
 
 - Log a description, severity from 1 to 10, and date and time.
 - Review all entries oldest first, with the newest at the bottom. The overview shows the five most recent entries in chronological order.
-- View a line chart of daily average severity for the last 30 UTC calendar days, along with a symptom frequency breakdown.
+- View a line chart of daily average severity for 7, 30, or 90 UTC calendar days, along with a symptom frequency breakdown.
+- See a weekly snapshot comparing the mean severity of entries in the last 7 UTC days with the previous 7 days when both periods have entries.
+- Search and filter the complete symptom history by severity, and export the matching rows as a CSV report.
+- Use quick symptom suggestions in the entry form.
 - Switch between patient IDs for separate local histories.
 - See validation messages for incomplete entries and feedback when requests fail.
 
@@ -47,10 +50,11 @@ A successful response has status 201 and contains a `message` and the saved `log
 
 ```bash
 curl http://127.0.0.1:8000/api/patients/patient-1/logs
-curl http://127.0.0.1:8000/api/patients/patient-1/trends
+curl 'http://127.0.0.1:8000/api/patients/patient-1/trends?days=30'
+curl http://127.0.0.1:8000/api/patients
 ```
 
-The logs response contains a `logs` array sorted by timestamp ascending, with ID as the tie-breaker. An unknown patient returns an empty array. The trends response contains a `days` array with `date`, `average`, and `count` for each recorded UTC day in the last 30 days. Days without entries are omitted.
+The logs response contains a `logs` array sorted by timestamp ascending, with ID as the tie-breaker. An unknown patient returns an empty array. The directory response contains a `patients` array with `patient_id`, `entry_count`, and `last_updated`, ordered by latest save. The trends endpoint accepts `days=7`, `30`, or `90` and defaults to 30. Its response contains a `days` array with `date`, `average`, and `count` for each recorded UTC day in the last 30 days. Days without entries are omitted.
 
 ## Architecture and decisions
 
@@ -68,6 +72,7 @@ tests/
 ```
 
 - **SQLite** provides persistent storage with a small setup footprint. A patient/time index supports ordered history queries.
+- **Journal updates** use the save time for new entries. Existing databases migrate in place and use the symptom timestamp as the fallback for older entries, whose save time was not recorded. Directory times display in the browser's local time zone.
 - **UTC storage** makes timestamp ordering consistent across time zones. The table displays timestamps in the browser's local time zone. The chart groups by UTC day.
 - **Daily averages** use only recorded entries. The chart connects observed days, and its points expose the date, average, and entry count on hover.
 - **Native browser components** keep the interface dependency-free. The server and UI share a single origin.
@@ -79,19 +84,23 @@ tests/
 python3 -m unittest discover -s tests -v
 ```
 
-Tests cover five distinct timestamps, sorted retrieval, separate patient histories, persistence after reopening the database, invalid inputs, timezone normalization, daily averages, sample-data seeding, and HTTP handler responses. API tests invoke the HTTP handlers in memory without binding a port.
+Tests cover five distinct timestamps, sorted retrieval, separate patient histories, persistence after reopening the database, invalid inputs, timezone normalization, daily averages, sample-data seeding, and HTTP handler responses, including directory counts, legacy database migration, and trend ranges. API tests invoke the HTTP handlers in memory without binding a port.
 
 ## Demo walkthrough
 
 1. Open the sample dashboard and explain the summary cards and 30-day chart.
 2. Open **Log symptom**, try saving an empty description, then enter a symptom and save it.
 3. Open **Symptom log** to show the complete chronological table.
-4. Switch to a new patient ID to demonstrate the empty state, then switch back.
-5. Run the tests or show the API responses above.
+4. Open **Patients** to search saved IDs and show update times. Open a new ID to demonstrate the empty state, then switch back.
+5. Try the trend range selector, then search the symptom log and export its CSV. Run the tests or show the API responses above.
 6. Spend 1–2 minutes on `store.py` and `server.py`, explaining validation, UTC normalization, ordered queries, and daily aggregation.
 
 Record your screen with your webcam on. Keep the narrated video under 10 minutes and 250 MB.
 
 ## AI usage
 
-OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. The assessment presenter should review the source and verify the walkthrough before recording.
+OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. For the directory and dashboard update, Codex also ran automated Chrome checks for search, journal selection, chart ranges, CSV export, and quick suggestions. The database migration was checked against a temporary legacy database. The assessment presenter should review the source and verify the walkthrough before recording.
+
+## Design references
+
+The appointment-report and pattern-visualization ideas were informed by [Bearable's symptom tracker](https://bearable.app/symptom-tracker/) and [CareClinic's symptom tracker](https://careclinic.io/symptom-tracker/). HealthTrack's weekly comparison is descriptive and does not provide medical advice.

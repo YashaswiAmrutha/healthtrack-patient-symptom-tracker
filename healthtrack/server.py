@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from .store import Store, ValidationError, daily_trends
 
@@ -25,13 +25,23 @@ def make_handler(store):
             self.wfile.write(body)
 
         def do_GET(self):
-            path = urlsplit(self.path).path
+            url = urlsplit(self.path)
+            path = url.path
             parts = path.strip("/").split("/")
+            if path == "/api/patients":
+                self.respond(200, {"patients": store.patients()})
+                return
             if len(parts) == 4 and parts[:2] == ["api", "patients"] and parts[3] in ("logs", "trends"):
                 try:
+                    window = 30
+                    if parts[3] == "trends":
+                        raw = parse_qs(url.query, keep_blank_values=True).get("days", ["30"])
+                        if len(raw) != 1 or raw[0] not in ("7", "30", "90"):
+                            raise ValidationError("Trend range must be 7, 30, or 90 days.")
+                        window = int(raw[0])
                     logs = store.logs(unquote(parts[2]))
                     if parts[3] == "trends":
-                        self.respond(200, {"days": daily_trends(logs)})
+                        self.respond(200, {"days": daily_trends(logs, window=window)})
                     else:
                         self.respond(200, {"logs": logs})
                 except ValidationError as exc:

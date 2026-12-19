@@ -21,6 +21,7 @@
         <a href="#overview" data-nav="overview"><span data-icon="grid"></span>Overview</a>
         <a href="#history" data-nav="history"><span data-icon="clipboard"></span>Symptom log</a>
         <a href="#trends" data-nav="trends"><span data-icon="chart"></span>Trends</a>
+        <a href="#patients" data-nav="patients"><span data-icon="users"></span>Patients</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="sidebar-rule"></div>
@@ -46,12 +47,29 @@
         </div>
         <div id="page-error" class="notice error" role="alert" hidden></div>
         <div id="toast" class="notice success" role="status" hidden></div>
+        <section class="pulse-hero" id="pulse-hero" aria-labelledby="pulse-title">
+          <svg class="hero-orbits" viewBox="0 0 460 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <g fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="1">
+              <ellipse cx="350" cy="95" rx="98" ry="46" transform="rotate(-22 350 95)"/>
+              <ellipse cx="350" cy="95" rx="123" ry="62" transform="rotate(-22 350 95)"/>
+              <ellipse cx="350" cy="95" rx="151" ry="80" transform="rotate(-22 350 95)"/>
+              <ellipse cx="350" cy="95" rx="181" ry="98" transform="rotate(-22 350 95)"/>
+              <ellipse cx="350" cy="95" rx="214" ry="117" transform="rotate(-22 350 95)"/>
+            </g>
+          </svg>
+          <div class="hero-copy"><div class="hero-kicker"><span data-icon="pulse"></span> WEEKLY SNAPSHOT</div>
+            <h2 id="pulse-title">Your journal pulse</h2><p id="pulse-description">Your recent entries will appear here.</p>
+          </div>
+          <div class="hero-chart"><div id="hero-sparkline"></div><span>7-day severity · recorded days</span></div>
+        </section>
         <section class="metrics" id="metrics" aria-label="Summary metrics"></section>
         <div class="visual-grid" id="visual-grid">
           <section class="panel chart-panel" aria-labelledby="chart-title">
             <div class="panel-heading">
               <div><div class="section-kicker">ANALYTICS</div><h2 id="chart-title">Severity trends</h2><p>Daily average severity over time</p></div>
-              <span class="pill"><span data-icon="calendar"></span>Last 30 days</span>
+              <label class="range-select"><span data-icon="calendar"></span><span class="sr-only">Trend range</span>
+                <select id="trend-range"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select>
+              </label>
             </div>
             <div id="chart" class="chart" aria-label="Daily average severity chart"></div>
             <div class="chart-legend"><span class="legend-line"></span>Average severity <span class="legend-note">· Recorded days only</span></div>
@@ -67,7 +85,28 @@
             <div><div class="section-kicker">YOUR RECORDS</div><h2 id="history-title">Symptom history <span class="count" id="history-count">0</span></h2><p>Entries are shown from oldest to newest.</p></div>
             <a href="#history" class="text-link" id="view-all">View all <span data-icon="arrow"></span></a>
           </div>
+          <div class="history-tools">
+            <input id="history-search" type="search" placeholder="Search symptoms" aria-label="Search symptoms">
+            <select id="severity-filter" aria-label="Filter by severity">
+              <option value="all">All severities</option><option value="low">1–3 · Low</option>
+              <option value="moderate">4–6 · Moderate</option><option value="high">7–10 · High</option>
+            </select>
+            <button class="secondary" id="export-csv" type="button"><span data-icon="download"></span>Export CSV</button>
+          </div>
           <div class="table-wrap"><table><thead><tr><th>Symptom</th><th>Severity</th><th>Date &amp; time</th></tr></thead><tbody id="log-rows"></tbody></table></div>
+        </section>
+        <section class="panel directory-panel" id="directory-panel" aria-labelledby="directory-title">
+          <div class="section-kicker">LOCAL JOURNALS</div>
+          <h2 id="directory-title">Saved journals <span class="count" id="patient-count">0</span></h2>
+          <p>Browse saved journals by their most recent update.</p>
+          <input id="patient-search" type="search" placeholder="Search patient IDs" aria-label="Search patient IDs">
+          <div class="directory-list" id="directory-list" aria-live="polite"></div>
+          <form id="patient-form" class="new-patient-form">
+            <label for="new-patient">Open a new or existing patient ID</label>
+            <div><input id="new-patient" maxlength="80" required pattern="[A-Za-z0-9_-]+" placeholder="e.g. patient-03">
+              <button class="primary" type="submit">Open journal</button></div>
+            <small>New IDs appear in the directory after their first entry is saved.</small>
+          </form>
         </section>
         <footer class="page-footer">HealthTrack <span>·</span> Personal symptom journal</footer>
       </div>
@@ -78,6 +117,10 @@
       <div class="dialog-heading"><div><div class="section-kicker">NEW ENTRY</div><h2>Log a symptom</h2></div><button class="icon-button" type="button" data-close="log-dialog" aria-label="Close"><span data-icon="close"></span></button></div>
       <p class="dialog-intro">Record how you are feeling for your health timeline.</p>
       <label for="description">Symptom description</label>
+      <div class="quick-symptoms" aria-label="Quick symptom suggestions">
+        <button type="button" data-symptom="Headache">Headache</button><button type="button" data-symptom="Fatigue">Fatigue</button>
+        <button type="button" data-symptom="Joint pain">Joint pain</button><button type="button" data-symptom="Nausea">Nausea</button>
+      </div>
       <textarea id="description" name="description" maxlength="500" rows="3" placeholder="e.g. Headache after lunch" required></textarea>
       <div class="range-label"><label for="severity">Severity</label><output id="severity-value" for="severity">5 / 10</output></div>
       <input id="severity" name="severity" type="range" min="1" max="10" step="1" value="5">
@@ -86,15 +129,6 @@
       <input id="entry-time" name="entry-time" type="datetime-local" required>
       <div id="form-error" class="notice error" role="alert" hidden></div>
       <div class="dialog-actions"><button class="secondary" type="button" data-close="log-dialog">Cancel</button><button class="primary" type="submit" id="save-log">Save entry</button></div>
-    </form>
-  </dialog>
-  <dialog id="patient-dialog">
-    <form id="patient-form">
-      <div class="dialog-heading"><div><div class="section-kicker">WORKSPACE</div><h2>Switch patient</h2></div><button class="icon-button" type="button" data-close="patient-dialog" aria-label="Close"><span data-icon="close"></span></button></div>
-      <p class="dialog-intro">Use a patient ID to view or start a separate local journal.</p>
-      <label for="new-patient">Patient ID</label>
-      <input id="new-patient" maxlength="80" required pattern="[A-Za-z0-9_-]+">
-      <div class="dialog-actions"><button class="secondary" type="button" data-close="patient-dialog">Cancel</button><button class="primary" type="submit">Open journal</button></div>
     </form>
   </dialog>
 </body>

@@ -13,7 +13,9 @@ const icons = {
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
   pulse: '<path d="M2 12h5l3-7 4 14 3-7h5"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m2-16a3.5 3.5 0 0 1 0 7m1 3a6 6 0 0 1 3 5"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'
 };
 
 function icon(name) {
@@ -38,6 +40,9 @@ let days = [];
 let view = "overview";
 let requestVersion = 0;
 let toastTimer;
+let directory = [];
+let directoryVersion = 0;
+const DAY = 86400000;
 
 function setNotice(element, message) {
   element.textContent = message || "";
@@ -70,7 +75,8 @@ async function refresh() {
   const base = "/api/patients/" + encodeURIComponent(patient);
   setNotice($("page-error"), "");
   try {
-    const [history, trend] = await Promise.all([api(base + "/logs"), api(base + "/trends")]);
+    const range = $("trend-range").value;
+    const [history, trend] = await Promise.all([api(base + "/logs"), api(base + "/trends?days=" + range)]);
     if (version !== requestVersion) return;
     logs = history.logs;
     days = trend.days;
@@ -82,6 +88,40 @@ async function refresh() {
     render();
     setNotice($("page-error"), "Could not load the journal. " + error.message);
   }
+}
+
+function renderPulse() {
+  const now = new Date();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const recent = [], previous = [], buckets = Array.from({ length: 7 }, () => []);
+  for (const log of logs) {
+    const date = new Date(log.timestamp);
+    const day = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    const age = Math.round((today - day) / DAY);
+    if (age >= 0 && age < 7) {
+      recent.push(log.severity);
+      buckets[6 - age].push(log.severity);
+    } else if (age >= 7 && age < 14) previous.push(log.severity);
+  }
+  const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
+  if (recent.length && previous.length) {
+    const delta = mean(recent) - mean(previous);
+    const rounded = Math.round(delta * 10) / 10;
+    $("pulse-title").textContent = rounded === 0 ? "Average severity is steady" :
+      "Average severity is " + Math.abs(rounded).toFixed(1) + " points " + (rounded < 0 ? "lower" : "higher");
+    $("pulse-description").textContent = "Last 7 days vs previous 7 days · " + recent.length + " vs " + previous.length + " entries";
+  } else {
+    $("pulse-title").textContent = recent.length ? "Your recent symptom picture" : "Your journal pulse starts here";
+    $("pulse-description").textContent = recent.length
+      ? recent.length + " entries in the last 7 days · More history is needed for a comparison."
+      : "Log symptoms to see a weekly comparison here.";
+  }
+  const points = buckets.map((values, i) => values.length
+    ? [8 + i * 27, 65 - mean(values) * 5.7] : null).filter(Boolean);
+  $("hero-sparkline").innerHTML = points.length ? '<svg viewBox="0 0 180 72" aria-hidden="true">' +
+    '<polyline points="' + points.map(p => p.join(",")).join(" ") +
+    '" fill="none" stroke="#e6d9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+    points.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="#fff"/>').join("") + '</svg>' : "";
 }
 
 function renderMetrics() {
@@ -101,16 +141,17 @@ function renderMetrics() {
 
 function renderChart() {
   const chart = $("chart");
+  const range = Number($("trend-range").value);
   if (!days.length) {
-    chart.innerHTML = '<div class="empty">No entries in the last 30 days yet.</div>';
+    chart.innerHTML = '<div class="empty">No entries in the last ' + range + ' days yet.</div>';
     return;
   }
   const width = 620, height = 235, left = 35, right = 15, top = 12, bottom = 32;
   const plotW = width - left - right, plotH = height - top - bottom;
   const end = new Date();
   const endDay = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
-  const startDay = endDay - 29 * 86400000;
-  const x = day => left + (day - startDay) / (29 * 86400000) * plotW;
+  const startDay = endDay - (range - 1) * DAY;
+  const x = day => left + (day - startDay) / ((range - 1) * DAY) * plotW;
   const y = value => top + (10 - value) / 10 * plotH;
   const points = days.map(d => ({ x: x(Date.parse(d.date + "T00:00:00Z")), y: y(d.average), day: d }));
   const line = points.map(p => p.x.toFixed(2) + "," + p.y.toFixed(2)).join(" ");
@@ -121,16 +162,16 @@ function renderChart() {
       '" stroke="#e9e6f1" stroke-dasharray="' + (n === 0 ? "0" : "3 4") + '"/>' +
       '<text x="' + (left - 10) + '" y="' + (y(n) + 4) + '" text-anchor="end">' + n + '</text>';
   }
-  for (const offset of [0, 7, 14, 21, 29]) {
+  for (const offset of Array.from({ length: 5 }, (_, i) => Math.round(i * (range - 1) / 4))) {
     const date = startDay + offset * 86400000;
     const label = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date));
     grid += '<text x="' + x(date) + '" y="' + (height - 8) + '" text-anchor="' +
-      (offset === 0 ? "start" : offset === 29 ? "end" : "middle") + '">' + escapeHtml(label) + '</text>';
+      (offset === 0 ? "start" : offset === range - 1 ? "end" : "middle") + '">' + escapeHtml(label) + '</text>';
   }
   const dots = points.map(p => '<circle cx="' + p.x + '" cy="' + p.y +
     '" r="4" fill="#fff" stroke="#6d4bc8" stroke-width="2.5"><title>' +
     escapeHtml(p.day.date + " · " + p.day.average + "/10 · " + p.day.count + " entries") + '</title></circle>').join("");
-  chart.innerHTML = '<svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Daily average severity for recorded days in the last 30 days">' +
+  chart.innerHTML = '<svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Daily average severity for recorded days in the last ' + range + ' days">' +
     '<defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#9274df" stop-opacity=".25"/><stop offset="100%" stop-color="#9274df" stop-opacity=".02"/></linearGradient></defs>' +
     '<g font-family="inherit" font-size="12" fill="#777389">' + grid + '</g>' +
     '<polygon points="' + area + '" fill="url(#chart-fill)"/>' +
@@ -159,12 +200,22 @@ function renderBreakdown() {
   ).join("");
 }
 
+function filteredLogs() {
+  const query = $("history-search").value.trim().toLocaleLowerCase();
+  const level = $("severity-filter").value;
+  return logs.filter(log => {
+    const band = log.severity >= 7 ? "high" : log.severity >= 4 ? "moderate" : "low";
+    return log.description.toLocaleLowerCase().includes(query) && (level === "all" || level === band);
+  });
+}
 function renderHistory() {
-  const shown = view === "overview" ? logs.slice(-5) : logs;
+  const filtered = filteredLogs();
+  const shown = view === "overview" ? logs.slice(-5) : filtered;
   $("history-count").textContent = logs.length;
   $("view-all").hidden = logs.length <= 5;
   if (!shown.length) {
-    $("log-rows").innerHTML = '<tr><td colspan="3" class="empty">No symptoms logged yet. Select “Log symptom” to add your first entry.</td></tr>';
+    $("log-rows").innerHTML = '<tr><td colspan="3" class="empty">' +
+      (logs.length ? "No entries match your filters." : "No symptoms logged yet. Select “Log symptom” to add your first entry.") + '</td></tr>';
     return;
   }
   $("log-rows").innerHTML = shown.map(log => {
@@ -174,6 +225,7 @@ function renderHistory() {
   }).join("");
 }
 function render() {
+  renderPulse();
   renderMetrics();
   renderChart();
   renderBreakdown();
@@ -182,7 +234,8 @@ function render() {
 const pages = {
   overview: ["Overview", "Health overview", "A clear picture of your symptoms, all in one place."],
   history: ["Symptom log", "Symptom log", "Review your complete symptom journal in chronological order."],
-  trends: ["Trends", "Symptom trends", "Explore how your recorded symptoms change over time."]
+  trends: ["Trends", "Symptom trends", "Explore how your recorded symptoms change over time."],
+  patients: ["Patients", "Patient directory", "Find a saved journal or open a new patient ID."]
 };
 function navigate() {
   const hash = location.hash.slice(1);
@@ -197,6 +250,7 @@ function navigate() {
     else link.removeAttribute("aria-current");
   });
   renderHistory();
+  if (view === "patients") loadDirectory();
 }
 window.addEventListener("hashchange", navigate);
 
@@ -247,22 +301,95 @@ $("log-form").addEventListener("submit", async event => {
     $("save-log").textContent = "Save entry";
   }
 });
-$("patient-switch").addEventListener("click", () => {
-  $("new-patient").value = patient;
-  $("patient-dialog").showModal();
-});
-$("patient-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const next = $("new-patient").value.trim();
-  if (!/^[A-Za-z0-9_-]{1,80}$/.test(next)) return;
+async function loadDirectory() {
+  const version = ++directoryVersion;
+  $("directory-list").innerHTML = '<div class="empty">Loading journals…</div>';
+  try {
+    const result = await api("/api/patients");
+    if (version !== directoryVersion) return;
+    directory = result.patients;
+    renderDirectory();
+  } catch (error) {
+    if (version !== directoryVersion) return;
+    $("directory-list").innerHTML = '<div class="empty">' + escapeHtml(error.message) +
+      ' <button type="button" class="text-link" id="retry-directory">Retry</button></div>';
+    $("retry-directory").addEventListener("click", loadDirectory);
+  }
+}
+function renderDirectory() {
+  const query = $("patient-search").value.trim().toLocaleLowerCase();
+  $("patient-count").textContent = directory.length;
+  const matches = directory.map((item, index) => ({ ...item, index }))
+    .filter(item => item.patient_id.toLocaleLowerCase().includes(query));
+  if (!matches.length) {
+    $("directory-list").innerHTML = '<div class="empty">' +
+      (directory.length ? "No patient IDs match your search." : "No saved journals yet. Open an ID below and log a symptom.") + '</div>';
+    return;
+  }
+  $("directory-list").innerHTML = matches.map(item =>
+    '<button class="directory-item" type="button" data-index="' + item.index + '">' +
+    '<span class="directory-avatar">' + icon("user") + '</span><span class="directory-details"><strong>' +
+    escapeHtml(item.patient_id) + (item.patient_id === patient ? ' <em>Current</em>' : '') +
+    '</strong><small>' + item.entry_count + (item.entry_count === 1 ? " entry" : " entries") +
+    ' · Updated ' + escapeHtml(formatTime(item.last_updated)) +
+    '</small></span><span class="directory-arrow">' + icon("right") + '</span></button>'
+  ).join("");
+}
+async function openPatient(next) {
   patient = next;
   try { localStorage.setItem("healthtrack.patient", patient); } catch (_) { /* Optional preference. */ }
-  $("patient-dialog").close();
   updatePatientLabel();
   logs = [];
   days = [];
+  $("history-search").value = "";
+  $("severity-filter").value = "all";
   render();
+  location.hash = "overview";
   await refresh();
+}
+$("patient-switch").addEventListener("click", () => {
+  if (location.hash === "#patients") loadDirectory();
+  else location.hash = "patients";
+});
+$("patient-search").addEventListener("input", renderDirectory);
+$("directory-list").addEventListener("click", event => {
+  const button = event.target.closest("[data-index]");
+  if (button) openPatient(directory[Number(button.dataset.index)].patient_id);
+});
+$("patient-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const next = $("new-patient").value.trim();
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(next)) return;
+  $("new-patient").value = "";
+  openPatient(next);
+});
+$("trend-range").addEventListener("change", refresh);
+$("history-search").addEventListener("input", renderHistory);
+$("severity-filter").addEventListener("change", renderHistory);
+$("export-csv").addEventListener("click", () => {
+  const rows = filteredLogs();
+  if (!rows.length) { toast("There are no matching entries to export."); return; }
+  const cell = value => {
+    let text = String(value);
+    if (/^\s*[=+@-]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const csv = [["Patient ID", "Symptom", "Severity", "Timestamp (UTC)"],
+    ...rows.map(log => [log.patient_id, log.description, log.severity, log.timestamp])]
+    .map(row => row.map(cell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "healthtrack-" + patient + ".csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("CSV report downloaded.");
+});
+document.querySelectorAll("[data-symptom]").forEach(button => {
+  button.addEventListener("click", () => {
+    $("description").value = button.dataset.symptom;
+    $("description").focus();
+  });
 });
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => $(button.dataset.close).close());

@@ -64,8 +64,14 @@ class Store:
                 patient_id TEXT NOT NULL,
                 description TEXT NOT NULL,
                 severity INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 10),
-                timestamp TEXT NOT NULL
+                timestamp TEXT NOT NULL,
+                created_at TEXT
             )""")
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(symptom_logs)")}
+            if "created_at" not in columns:
+                db.execute("ALTER TABLE symptom_logs ADD COLUMN created_at TEXT")
+            # Older entries did not record their save time. Use their symptom time as a fallback.
+            db.execute("UPDATE symptom_logs SET created_at = timestamp WHERE created_at IS NULL")
             db.execute("CREATE INDEX IF NOT EXISTS logs_patient_time ON symptom_logs(patient_id, timestamp, id)")
 
     @contextmanager
@@ -82,8 +88,8 @@ class Store:
         values = validate_entry(data)
         with self.connection() as db:
             cursor = db.execute(
-                "INSERT INTO symptom_logs (patient_id, description, severity, timestamp) VALUES (?, ?, ?, ?)",
-                values,
+                "INSERT INTO symptom_logs (patient_id, description, severity, timestamp, created_at) VALUES (?, ?, ?, ?, ?)",
+                (*values, timestamp_string(utc_now())),
             )
             return dict(db.execute("SELECT * FROM symptom_logs WHERE id = ?", (cursor.lastrowid,)).fetchone())
 
@@ -93,6 +99,16 @@ class Store:
         with self.connection() as db:
             rows = db.execute(
                 "SELECT * FROM symptom_logs WHERE patient_id = ? ORDER BY timestamp ASC, id ASC", (patient,)
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def patients(self):
+        """List journals by most recent save, including the number of entries."""
+        with self.connection() as db:
+            rows = db.execute(
+                """SELECT patient_id, COUNT(*) AS entry_count, MAX(created_at) AS last_updated
+                   FROM symptom_logs GROUP BY patient_id
+                   ORDER BY last_updated DESC, patient_id ASC"""
             ).fetchall()
             return [dict(row) for row in rows]
 
@@ -110,17 +126,18 @@ class Store:
                 (4, "Muscle ache", 3), (2, "Fatigue", 4), (1, "Headache", 3),
             ]
             db.executemany(
-                "INSERT INTO symptom_logs (patient_id, description, severity, timestamp) VALUES (?, ?, ?, ?)",
-                [(DEMO_PATIENT, desc, sev, timestamp_string(today - timedelta(days=days)))
+                "INSERT INTO symptom_logs (patient_id, description, severity, timestamp, created_at) VALUES (?, ?, ?, ?, ?)",
+                [(DEMO_PATIENT, desc, sev, timestamp_string(today - timedelta(days=days)),
+                  timestamp_string(today - timedelta(days=days)))
                  for days, desc, sev in samples],
             )
 
 
-def daily_trends(logs, now=None):
+def daily_trends(logs, now=None, window=30):
     """Average by UTC calendar day, including only days with observations."""
     now = (now or utc_now()).astimezone(UTC)
     end = now.date()
-    start = end - timedelta(days=29)
+    start = end - timedelta(days=window - 1)
     groups = {}
     for log in logs:
         day = datetime.fromisoformat(log["timestamp"].replace("Z", "+00:00")).date()
