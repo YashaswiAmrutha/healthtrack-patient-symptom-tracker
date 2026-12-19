@@ -1,32 +1,55 @@
 # Demo guide
 
-Aim for a 4–5 minute recording with your screen and webcam visible. Use fictional entries. The following is a speaking guide, so adapt the wording to what you actually demonstrate.
+Aim for 4–5 minutes with your screen and webcam visible. Use fictional data. Adapt the suggested words to what you actually show and understand.
 
-## 0:00–0:40 · Introduce the app
+## Before recording
 
-Start the server with `python3 -m healthtrack.server` and open the local URL. Explain that HealthTrack records symptoms for a patient and helps review patterns before an appointment. The sample journal contains fictional data.
+1. Start the app with `python3 -m healthtrack.server` and open the local URL.
+2. Select the **demo-patient** journal using the selector at the bottom of the sidebar. The sample has fictional entries.
+3. Open your editor to `healthtrack/store.py`, `healthtrack/server.py`, `static/app.js`, and the README architecture diagram. Keep those tabs ready.
+4. Turn on your webcam and check that the screen and text are readable.
 
-## 0:40–1:40 · Log and validate
+## 0:00–0:35 · Introduce the app
 
-Open **Log symptom**. Try saving an empty description to show the feedback. Enter a symptom, choose a severity and time, then save. Explain that the server validates the same fields and persists the entry in SQLite. Open **Symptom log** and point out that the table is ordered oldest to newest.
+**Show** the Overview page and weekly snapshot.
 
-## 1:40–2:35 · Review patterns
+**Say** “HealthTrack is a local symptom journal. A patient can record symptoms, review severity over time, and prepare a summary for an appointment. This dashboard is showing fictional sample data.”
 
-Return to **Overview**. Point out the weekly snapshot, seven-day summary, and daily activity. Open **Trends**, select 30 days, and explain that each point is the mean of entries on that UTC day. Days without entries have no point. In **Symptom log**, demonstrate search and CSV export.
+## 0:35–1:30 · Log a symptom and show validation
 
-## 2:35–3:00 · Separate journals
+**Show** Log symptom. Try saving an empty description, then enter “Headache”, choose severity 6, and save. Point to the success message.
 
-Open **Patients** to show saved IDs, entry counts, and last update times. Open a fictional journal. Explain that IDs organize local records and that the assessment does not include user authentication.
+**Say** “The form records the description, severity from one to ten, and time. An empty description shows a message. When I save a valid entry, the API validates it and stores it in SQLite.”
 
-## 3:00–4:30 · Walk through the code
+## 1:30–2:05 · Review history
 
-Show `healthtrack/store.py`. Explain how `validate_entry` checks the fields, normalizes timestamps to UTC, and how `Store.logs` retrieves a patient's entries in ascending order. Point to `daily_trends` for the daily averages.
+**Show** Symptom log. Point out the latest entry at the bottom, search for Headache, and try the severity filter.
 
-Show `healthtrack/server.py` for the POST and GET routes and their responses. Show `static/app.js` for form submission and error feedback, and `static/weekly.js` for the seven-day calculations. Explain the choice of SQLite and browser-native JavaScript as a small local setup.
+**Say** “The server returns this patient's logs in timestamp order. I can search the history or filter by severity. The CSV button exports the matching entries.”
+
+## 2:05–2:45 · Review patterns
+
+**Show** Overview and hover over a Daily activity bar. Then open Trends and choose 30 days.
+
+**Say** “The weekly summary shows how many entries were recorded and their average severity. Hovering over a day reveals its symptoms, scores, and times. The trend chart averages entries by UTC day. Days without entries have no plotted point.”
+
+## 2:45–3:15 · Prepare for a visit
+
+**Show** Visit brief, change the report period, type a fictional question, and open Print / Save PDF. Close the print preview.
+
+**Say** “The visit brief brings the selected period's entries and summary together. I can add questions for my clinician and print or save the report as a PDF. The questions are saved in this browser.”
+
+## 3:15–4:40 · Walk through the code
+
+**Show** the README architecture diagram, then `healthtrack/store.py`, `healthtrack/server.py`, and `static/app.js`.
+
+**Say** “The browser calls the Python HTTP API. In store.py, validate_entry checks the fields and normalizes timestamps to UTC. Store.logs retrieves one patient's entries in ascending order. The server routes POST and GET requests, and daily_trends calculates daily averages. The browser handles form errors and renders the dashboard and visit brief. I used SQLite and browser-native JavaScript to keep local setup simple.”
+
+Point briefly to the tests and AI usage section in the README.
 
 ## Before submitting
 
-- Run the tests listed in the README and review the code you will explain.
-- Update the README's AI usage section with any additional tools or changes you made and what you personally verified.
-- Record your own narrated screen share with your webcam on. Keep the video under 10 minutes and 250 MB.
-- Publish the source to a public GitHub repository or submit the source ZIP as allowed by the brief. Check the submitted link or file and video playback.
+- Run the README tests and review the source you will explain.
+- Update the AI usage section with any further changes and what you personally verified.
+- Record your own narrated screen share with your webcam on. Keep it under 10 minutes and 250 MB.
+- Submit the public GitHub link or source ZIP as requested and check video playback.

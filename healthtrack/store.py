@@ -102,16 +102,6 @@ class Store:
             ).fetchall()
             return [dict(row) for row in rows]
 
-    def patients(self):
-        """List journals by most recent save, including the number of entries."""
-        with self.connection() as db:
-            rows = db.execute(
-                """SELECT patient_id, COUNT(*) AS entry_count, MAX(created_at) AS last_updated
-                   FROM symptom_logs GROUP BY patient_id
-                   ORDER BY last_updated DESC, patient_id ASC"""
-            ).fetchall()
-            return [dict(row) for row in rows]
-
     def seed_demo(self):
         """Insert illustrative data once, without changing an existing demo history."""
         with self.connection() as db:

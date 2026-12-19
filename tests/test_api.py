@@ -67,12 +67,8 @@ class ApiTests(unittest.TestCase):
         response = self.request("GET", "/api/patients/p1/trends")
         self.assertEqual(response, {"status": 200, "data": {"days": []}})
 
-    def test_directory_and_range_routes(self):
+    def test_range_routes(self):
         self.store.add({"patient_id": "p1", "description": "Pain", "severity": 4})
-        response = self.request("GET", "/api/patients")
-        self.assertEqual(response["status"], 200)
-        self.assertEqual(response["data"]["patients"][0]["patient_id"], "p1")
-        self.assertEqual(response["data"]["patients"][0]["entry_count"], 1)
         self.assertEqual(self.request("GET", "/api/patients/p1/trends?days=7")["status"], 200)
         self.assertEqual(self.request("GET", "/api/patients/p1/trends?days=999")["status"], 400)
 

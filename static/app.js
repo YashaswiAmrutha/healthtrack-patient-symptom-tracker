@@ -40,8 +40,6 @@ let days = [];
 let view = "overview";
 let requestVersion = 0;
 let toastTimer;
-let directory = [];
-let directoryVersion = 0;
 const DAY = 86400000;
 let weekDays = [];
 let activeWeekBar = null;
@@ -336,12 +334,13 @@ function render() {
   renderChart();
   renderBreakdown();
   renderHistory();
+  renderVisit();
 }
 const pages = {
   overview: ["Overview", "Health overview", "A clear picture of your symptoms, all in one place."],
   history: ["Symptom log", "Symptom log", "Review your complete symptom journal in chronological order."],
   trends: ["Trends", "Symptom trends", "Explore how your recorded symptoms change over time."],
-  patients: ["Patients", "Patient directory", "Find a saved journal or open a new patient ID."]
+  visit: ["Visit brief", "Visit brief", "Prepare a summary of your recorded symptoms for your next appointment."]
 };
 function navigate() {
   const hash = location.hash.slice(1);
@@ -356,7 +355,7 @@ function navigate() {
     else link.removeAttribute("aria-current");
   });
   renderHistory();
-  if (view === "patients") loadDirectory();
+  if (view === "visit") renderVisit();
 }
 window.addEventListener("hashchange", navigate);
 
@@ -407,68 +406,75 @@ $("log-form").addEventListener("submit", async event => {
     $("save-log").textContent = "Save entry";
   }
 });
-async function loadDirectory() {
-  const version = ++directoryVersion;
-  $("directory-list").innerHTML = '<div class="empty">Loading journals…</div>';
-  try {
-    const result = await api("/api/patients");
-    if (version !== directoryVersion) return;
-    directory = result.patients;
-    renderDirectory();
-  } catch (error) {
-    if (version !== directoryVersion) return;
-    $("directory-list").innerHTML = '<div class="empty">' + escapeHtml(error.message) +
-      ' <button type="button" class="text-link" id="retry-directory">Retry</button></div>';
-    $("retry-directory").addEventListener("click", loadDirectory);
-  }
+function notesKey() {
+  return "healthtrack.visit-notes." + patient;
 }
-function renderDirectory() {
-  const query = $("patient-search").value.trim().toLocaleLowerCase();
-  $("patient-count").textContent = directory.length;
-  const matches = directory.map((item, index) => ({ ...item, index }))
-    .filter(item => item.patient_id.toLocaleLowerCase().includes(query));
-  if (!matches.length) {
-    $("directory-list").innerHTML = '<div class="empty">' +
-      (directory.length ? "No patient IDs match your search." : "No saved journals yet. Open an ID below and log a symptom.") + '</div>';
-    return;
-  }
-  $("directory-list").innerHTML = matches.map(item =>
-    '<button class="directory-item" type="button" data-index="' + item.index + '">' +
-    '<span class="directory-avatar">' + icon("user") + '</span><span class="directory-details"><strong>' +
-    escapeHtml(item.patient_id) + (item.patient_id === patient ? ' <em>Current</em>' : '') +
-    '</strong><small>' + item.entry_count + (item.entry_count === 1 ? " entry" : " entries") +
-    ' · Updated ' + escapeHtml(formatTime(item.last_updated)) +
-    '</small></span><span class="directory-arrow">' + icon("right") + '</span></button>'
+function loadVisitNotes() {
+  let notes = "";
+  try { notes = localStorage.getItem(notesKey()) || ""; } catch (_) { /* Storage may be unavailable. */ }
+  $("visit-notes").value = notes;
+  $("print-notes").textContent = notes || "No questions added.";
+  $("notes-status").textContent = "";
+}
+function renderVisit() {
+  const range = Number($("visit-range").value);
+  const report = summarizePeriod(logs, range);
+  const date = new Intl.DateTimeFormat(undefined, {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC"
+  });
+  const dateTime = new Intl.DateTimeFormat(undefined, {
+    month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC"
+  });
+  $("visit-patient").textContent = patient;
+  $("visit-dates").textContent = date.format(report.start) + " – " + date.format(report.end) + " · UTC";
+  const stats = [
+    ["Entries", String(report.count)],
+    ["Average severity", report.average === null ? "—" : report.average.toFixed(1) + " / 10"],
+    ["Highest severity", report.peak ? report.peak.severity + " / 10" : "—"]
+  ];
+  $("visit-stats").innerHTML = stats.map(([label, value]) =>
+    '<div><span>' + label + '</span><strong>' + value + '</strong></div>'
   ).join("");
+  $("visit-rows").innerHTML = report.entries.length ? report.entries.map(log =>
+    '<tr><td>' + escapeHtml(log.description) + '</td><td>' + log.severity + ' / 10</td><td>' +
+    escapeHtml(dateTime.format(new Date(log.timestamp))) + '</td></tr>'
+  ).join("") : '<tr><td colspan="3" class="empty">No symptoms recorded in this period.</td></tr>';
 }
 async function openPatient(next) {
   patient = next;
   try { localStorage.setItem("healthtrack.patient", patient); } catch (_) { /* Optional preference. */ }
   updatePatientLabel();
+  loadVisitNotes();
   logs = [];
   days = [];
   $("history-search").value = "";
   $("severity-filter").value = "all";
   render();
+  $("journal-dialog").close();
   location.hash = "overview";
   await refresh();
 }
 $("patient-switch").addEventListener("click", () => {
-  if (location.hash === "#patients") loadDirectory();
-  else location.hash = "patients";
+  $("journal-id").value = patient;
+  $("journal-dialog").showModal();
 });
-$("patient-search").addEventListener("input", renderDirectory);
-$("directory-list").addEventListener("click", event => {
-  const button = event.target.closest("[data-index]");
-  if (button) openPatient(directory[Number(button.dataset.index)].patient_id);
-});
-$("patient-form").addEventListener("submit", event => {
+$("journal-form").addEventListener("submit", event => {
   event.preventDefault();
-  const next = $("new-patient").value.trim();
-  if (!/^[A-Za-z0-9_-]{1,80}$/.test(next)) return;
-  $("new-patient").value = "";
-  openPatient(next);
+  const next = $("journal-id").value.trim();
+  if (/^[A-Za-z0-9_-]{1,80}$/.test(next)) openPatient(next);
 });
+$("visit-range").addEventListener("change", renderVisit);
+$("visit-notes").addEventListener("input", () => {
+  const notes = $("visit-notes").value;
+  $("print-notes").textContent = notes || "No questions added.";
+  try {
+    localStorage.setItem(notesKey(), notes);
+    $("notes-status").textContent = "Draft saved in this browser.";
+  } catch (_) {
+    $("notes-status").textContent = "Draft could not be saved in this browser.";
+  }
+});
+$("print-visit").addEventListener("click", () => window.print());
 $("trend-range").addEventListener("change", refresh);
 $("history-search").addEventListener("input", renderHistory);
 $("severity-filter").addEventListener("change", renderHistory);
@@ -550,6 +556,7 @@ window.addEventListener("scroll", event => {
 }, true);
 
 updatePatientLabel();
+loadVisitNotes();
 navigate();
 render();
 refresh();

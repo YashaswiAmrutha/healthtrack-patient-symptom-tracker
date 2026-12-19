@@ -22,7 +22,7 @@
         <a href="#overview" data-nav="overview"><span data-icon="grid"></span>Overview</a>
         <a href="#history" data-nav="history"><span data-icon="clipboard"></span>Symptom log</a>
         <a href="#trends" data-nav="trends"><span data-icon="chart"></span>Trends</a>
-        <a href="#patients" data-nav="patients"><span data-icon="users"></span>Patients</a>
+        <a href="#visit" data-nav="visit"><span data-icon="clipboard"></span>Visit brief</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="sidebar-rule"></div>
@@ -103,18 +103,27 @@
           </div>
           <div class="table-wrap"><table><thead><tr><th>Symptom</th><th>Severity</th><th>Date &amp; time</th></tr></thead><tbody id="log-rows"></tbody></table></div>
         </section>
-        <section class="panel directory-panel" id="directory-panel" aria-labelledby="directory-title">
-          <div class="section-kicker">LOCAL JOURNALS</div>
-          <h2 id="directory-title">Saved journals <span class="count" id="patient-count">0</span></h2>
-          <p>Browse saved journals by their most recent update.</p>
-          <input id="patient-search" type="search" placeholder="Search patient IDs" aria-label="Search patient IDs">
-          <div class="directory-list" id="directory-list" aria-live="polite"></div>
-          <form id="patient-form" class="new-patient-form">
-            <label for="new-patient">Open a new or existing patient ID</label>
-            <div><input id="new-patient" maxlength="80" required pattern="[A-Za-z0-9_-]+" placeholder="e.g. patient-03">
-              <button class="primary" type="submit">Open journal</button></div>
-            <small>New IDs appear in the directory after their first entry is saved.</small>
-          </form>
+        <section class="panel visit-panel" id="visit-panel" aria-labelledby="visit-title">
+          <div class="visit-heading">
+            <div><div class="section-kicker">APPOINTMENT PREPARATION</div><h2 id="visit-title">Symptom report</h2>
+              <p>Journal <strong id="visit-patient"></strong> · <span id="visit-dates"></span></p></div>
+            <div class="visit-tools">
+              <label class="sr-only" for="visit-range">Report period</label>
+              <select id="visit-range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+              <button id="print-visit" class="primary" type="button">Print / Save PDF</button>
+            </div>
+          </div>
+          <div id="visit-stats" class="visit-stats"></div>
+          <h3>Recorded symptoms</h3>
+          <div class="table-wrap"><table><thead><tr><th>Symptom</th><th>Severity</th><th>Date &amp; time (UTC)</th></tr></thead><tbody id="visit-rows"></tbody></table></div>
+          <div class="visit-notes">
+            <label for="visit-notes">Questions for my clinician</label>
+            <p>Write down what you would like to discuss. This draft stays in this browser.</p>
+            <textarea id="visit-notes" rows="4" maxlength="2000" placeholder="e.g. What patterns should I bring up at my next visit?"></textarea>
+            <small id="notes-status" role="status"></small>
+            <h3 class="print-notes-heading">Questions for my clinician</h3>
+            <div id="print-notes" class="print-notes"></div>
+          </div>
         </section>
         <footer class="page-footer">HealthTrack <span>·</span> Personal symptom journal</footer>
       </div>
@@ -141,6 +150,17 @@
       <input id="entry-time" name="entry-time" type="datetime-local" required>
       <div id="form-error" class="notice error" role="alert" hidden></div>
       <div class="dialog-actions"><button class="secondary" type="button" data-close="log-dialog">Cancel</button><button class="primary" type="submit" id="save-log">Save entry</button></div>
+    </form>
+  </dialog>
+  <dialog id="journal-dialog">
+    <form id="journal-form">
+      <div class="dialog-heading"><div><div class="section-kicker">JOURNAL SETTINGS</div><h2>Open a journal</h2></div>
+        <button class="icon-button" type="button" data-close="journal-dialog" aria-label="Close"><span data-icon="close"></span></button></div>
+      <p class="dialog-intro">Enter a patient ID to open its separate local journal.</p>
+      <label for="journal-id">Patient ID</label>
+      <input id="journal-id" maxlength="80" required pattern="[A-Za-z0-9_-]+">
+      <div class="dialog-actions"><button class="secondary" type="button" data-close="journal-dialog">Cancel</button>
+        <button class="primary" type="submit">Open journal</button></div>
     </form>
   </dialog>
 </body>

@@ -67,8 +67,7 @@ class HttpIntegrationTests(unittest.TestCase):
         status, body = self.request("/api/patients/integration-patient/trends?days=30")
         self.assertEqual(status, 200)
         self.assertEqual(sum(day["count"] for day in body["days"]), 5)
-        status, body = self.request("/api/patients")
-        self.assertEqual(body["patients"][0]["entry_count"], 5)
+        self.assertTrue(all(log["patient_id"] == "integration-patient" for log in logs))
 
     def test_02_validation_and_server_failure(self):
         for description, severity in [(" ", 5), ("Pain", 0), ("Pain", 11)]:

@@ -37,8 +37,8 @@ async function run() {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(base);
-    await page.getByRole("link", { name: "Patients", exact: true }).click();
-    await page.locator("#new-patient").fill("test-patient");
+    await page.locator("#patient-switch").click();
+    await page.locator("#journal-id").fill("test-patient");
     await page.getByRole("button", { name: "Open journal" }).click();
     for (const offset of [3, 0, 4, 1, 2]) {
       await page.locator("#add-log").click();
@@ -94,9 +94,19 @@ async function run() {
     await page.waitForFunction(() => document.querySelector("#form-error").textContent.includes("Please try again"));
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.unroute("**/api/logs");
-    await page.getByRole("link", { name: "Patients", exact: true }).click();
-    await page.locator(".directory-item").first().waitFor();
-    assert.match(await page.locator(".directory-item").first().innerText(), /test-patient/);
+    await page.getByRole("link", { name: "Visit brief", exact: true }).click();
+    await page.locator("#visit-panel").waitFor();
+    assert.match(await page.locator("#visit-patient").innerText(), /test-patient/);
+    assert.equal(await page.locator("#visit-rows tr").count(), 5);
+    await page.locator("#visit-range").selectOption("7");
+    await page.locator("#visit-notes").fill("Discuss symptom timing.");
+    assert.match(await page.locator("#notes-status").innerText(), /saved/i);
+    await page.evaluate(() => { window.print = () => { window.printCalled = true; }; });
+    await page.getByRole("button", { name: "Print / Save PDF" }).click();
+    assert.equal(await page.evaluate(() => window.printCalled), true);
+    await page.reload();
+    await page.locator("#visit-notes").waitFor();
+    assert.equal(await page.locator("#visit-notes").inputValue(), "Discuss symptom timing.");
     assert.deepEqual(errors, []);
     console.log("Browser smoke checks passed.");
   } finally {

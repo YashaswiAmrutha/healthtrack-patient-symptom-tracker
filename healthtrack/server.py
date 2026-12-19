@@ -28,9 +28,6 @@ def make_handler(store):
             url = urlsplit(self.path)
             path = url.path
             parts = path.strip("/").split("/")
-            if path == "/api/patients":
-                self.respond(200, {"patients": store.patients()})
-                return
             if len(parts) == 4 and parts[:2] == ["api", "patients"] and parts[3] in ("logs", "trends"):
                 try:
                     window = 30

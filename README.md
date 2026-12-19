@@ -12,7 +12,7 @@ python3 -m healthtrack.server
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Stop the server with Ctrl+C.
 
-The first run creates `data/healthtrack.sqlite3` and seeds the **demo-patient** journal with 12 fictional entries relative to the current date. Data persists across restarts. Use **Patients** in the sidebar or the patient selector to browse saved journals. Search the scrollable directory by ID, see entry counts and last update times, or open a new ID. A new ID appears after its first saved entry.
+The first run creates `data/healthtrack.sqlite3` and seeds the **demo-patient** journal with 12 fictional entries relative to the current date. Data persists across restarts. The interface opens one journal at a time. Use the journal selector at the bottom of the sidebar to enter a patient ID and open its separate history.
 
 Optional arguments
 
@@ -30,7 +30,8 @@ python3 -m healthtrack.server --no-demo
 - See a weekly snapshot comparing the mean severity of entries in the last 7 UTC days with the previous 7 days when both periods have entries.
 - Search and filter the complete symptom history by severity, and export the matching rows as a CSV report.
 - Use quick symptom suggestions in the entry form.
-- Switch between patient IDs for separate local histories.
+- Prepare a **Visit brief** with a 7-, 30-, or 90-day symptom report, editable questions for a clinician, and a print or save-to-PDF view. Questions are saved in the current browser for each patient ID.
+- Open a patient ID from the journal selector to view its separate local history.
 - See validation messages for incomplete entries and feedback when requests fail.
 
 ## API
@@ -52,10 +53,9 @@ A successful response has status 201 and contains a `message` and the saved `log
 ```bash
 curl http://127.0.0.1:8000/api/patients/patient-1/logs
 curl 'http://127.0.0.1:8000/api/patients/patient-1/trends?days=30'
-curl http://127.0.0.1:8000/api/patients
 ```
 
-The logs response contains a `logs` array sorted by timestamp ascending, with ID as the tie-breaker. An unknown patient returns an empty array. The directory response contains a `patients` array with `patient_id`, `entry_count`, and `last_updated`, ordered by latest save. The trends endpoint accepts `days=7`, `30`, or `90` and defaults to 30. Its response contains a `days` array with `date`, `average`, and `count` for each recorded UTC day in the selected range. Days without entries are omitted.
+The logs response contains a `logs` array sorted by timestamp ascending, with ID as the tie-breaker. An unknown patient returns an empty array. The trends endpoint accepts `days=7`, `30`, or `90` and defaults to 30. Its response contains a `days` array with `date`, `average`, and `count` for each recorded UTC day in the selected range. Days without entries are omitted.
 
 ## Architecture and decisions
 
@@ -65,7 +65,7 @@ The logs response contains a `logs` array sorted by timestamp ascending, with ID
 flowchart LR
     subgraph Browser
         UI["HTML / CSS dashboard"]
-        JS["JavaScript · forms, charts, weekly summary"]
+        JS["JavaScript · forms, charts, visit brief"]
         UI <--> JS
     end
     subgraph Local["Python application"]
@@ -87,7 +87,7 @@ The Python server serves the browser files and JSON API from the same origin. Th
 1. **Save a symptom** — the form sends `POST /api/logs`. The server validates the fields, converts the timestamp to UTC, and inserts the entry into SQLite. It returns the saved entry with status 201.
 2. **Load history** — `GET /api/patients/{id}/logs` returns that patient's entries ordered by timestamp and ID. The table displays them oldest first.
 3. **Explore trends** — `GET /api/patients/{id}/trends?days=30` groups entries by UTC day and returns each day's average severity. The browser draws the chart and calculates the seven-day summary from the history.
-4. **Browse journals** — `GET /api/patients` returns saved patient IDs, entry counts, and last update times.
+4. **Prepare a visit brief** — the browser summarizes the selected patient's history over the chosen period. Questions are saved locally in browser storage and the report can be printed.
 
 ### Data model
 
@@ -115,10 +115,11 @@ docs/
 ```
 
 - **SQLite** provides persistent storage with a small setup footprint. A patient/time index supports ordered history queries.
-- **Journal updates** use the save time for new entries. Existing databases migrate in place and use the symptom timestamp as the fallback for older entries, whose save time was not recorded. Directory times display in the browser's local time zone.
+- **Journal updates** use the save time for new entries. Existing databases migrate in place and use the symptom timestamp as the fallback for older entries, whose save time was not recorded.
 - **UTC storage** makes timestamp ordering consistent across time zones. The table displays timestamps in the browser's local time zone. The chart groups by UTC day.
 - **Daily averages** use only recorded entries. The chart connects observed days, and its points expose the date, average, and entry count on hover.
 - **Native browser components** keep the interface dependency-free. The server and UI share a single origin.
+- **Visit briefs** summarize the selected patient's entries over a chosen UTC period. Questions are saved in browser storage for that patient ID and included in the printable report.
 - **Assessment scope** is a local, single-user demonstration. Patient IDs organize records and do not establish identity. The app has no authentication or deployment configuration and should not be used with real patient information.
 
 ## Tests
@@ -149,7 +150,7 @@ node tests/browser_smoke.cjs
 
 Alternatively, set `CHROME_PATH` to an installed Chrome executable. The browser test starts a temporary server and removes its temporary database after the run.
 
-Tests cover five distinct timestamps, sorted retrieval, separate patient histories, persistence after reopening the database, invalid inputs, timezone normalization, daily averages, sample-data seeding, and HTTP handler responses, including directory counts, legacy database migration, and trend ranges. API tests invoke the HTTP handlers in memory without binding a port.
+Tests cover five distinct timestamps, sorted retrieval, separate patient histories, persistence after reopening the database, invalid inputs, timezone normalization, daily averages, sample-data seeding, and HTTP handler responses, including legacy database migration and trend ranges. API tests invoke the HTTP handlers in memory without binding a port.
 
 ## Demo walkthrough
 
@@ -158,7 +159,7 @@ See [the recording guide](docs/demo-guide.md) for a timed narration and submissi
 1. Open the sample dashboard and explain the summary cards and 30-day chart.
 2. Open **Log symptom**, try saving an empty description, then enter a symptom and save it.
 3. Open **Symptom log** to show the complete chronological table.
-4. Open **Patients** to search saved IDs and show update times. Open a new ID to demonstrate the empty state, then switch back.
+4. Open **Visit brief** to show the report period, summary, and questions for the clinician. Use **Print / Save PDF** to preview the report.
 5. Try the trend range selector, then search the symptom log and export its CSV. Run the tests or show the API responses above.
 6. Spend 1–2 minutes on `store.py` and `server.py`, explaining validation, UTC normalization, ordered queries, and daily aggregation.
 
@@ -166,6 +167,6 @@ Record your screen with your webcam on. Keep the narrated video under 10 minutes
 
 ## AI usage
 
-OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. For the directory and dashboard update, Codex also ran automated Chrome checks for search, journal selection, chart ranges, CSV export, and quick suggestions. The database migration was checked against a temporary legacy database. Codex added and tested the seven-day overview summary and verified its display in Chrome. Codex also added real HTTP and isolated browser smoke tests, including network and server failure feedback, and ran them locally. The assessment presenter should review the source and verify the walkthrough before recording.
+OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. For the directory and dashboard update, Codex also ran automated Chrome checks for search, journal selection, chart ranges, CSV export, and quick suggestions. The database migration was checked against a temporary legacy database. Codex added and tested the seven-day overview summary and verified its display in Chrome. Codex also added real HTTP and isolated browser smoke tests, including network and server failure feedback, and ran them locally. The patient directory was replaced with a visit brief, and Codex updated the tests and demo guide. The assessment presenter should review the source and verify the walkthrough before recording.
 
 

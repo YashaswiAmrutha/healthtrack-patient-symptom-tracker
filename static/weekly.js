@@ -5,11 +5,11 @@ function utcDayStart(date) {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
-function summarizeWeek(logs, now = new Date()) {
+function summarizePeriod(logs, days, now = new Date()) {
   const dayMs = 86400000;
   const end = utcDayStart(now);
-  const start = end - 6 * dayMs;
-  const daily = Array.from({ length: 7 }, (_, i) => ({
+  const start = end - (days - 1) * dayMs;
+  const daily = Array.from({ length: days }, (_, i) => ({
     date: start + i * dayMs, count: 0, entries: []
   }));
   const entries = logs.filter(log => {
@@ -32,7 +32,7 @@ function summarizeWeek(logs, now = new Date()) {
   }
   const ranked = [...symptoms.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   return {
-    start, end, daily, count: entries.length,
+    start, end, daily, entries, count: entries.length,
     average: entries.length ? total / entries.length : null,
     top: ranked[0] || null,
     tiedTopCount: ranked.length ? ranked.filter(item => item.count === ranked[0].count).length : 0,
@@ -40,6 +40,10 @@ function summarizeWeek(logs, now = new Date()) {
   };
 }
 
+function summarizeWeek(logs, now = new Date()) {
+  return summarizePeriod(logs, 7, now);
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { utcDayStart, summarizeWeek };
+  module.exports = { utcDayStart, summarizePeriod, summarizeWeek };
 }

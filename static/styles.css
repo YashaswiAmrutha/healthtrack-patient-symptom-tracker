@@ -198,31 +198,9 @@ select { font: inherit; color: var(--muted); cursor: pointer; }
 .history-tools select { border: 1px solid var(--line); border-radius: 9px; background: white; padding: 10px; }
 .history-tools .secondary { font-size: 13px; }
 .history-tools svg { width: 16px; height: 16px; }
-.directory-panel { max-width: 900px; }
-.directory-panel > input { margin: 19px 0 12px; }
-.directory-list { max-height: 410px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
-.directory-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px; border: 0; border-bottom: 1px solid var(--line); background: #fff; color: var(--ink); text-align: left; }
-.directory-item:last-child { border-bottom: 0; }
-.directory-item:hover { background: #f8f5ff; }
-.directory-avatar { width: 39px; height: 39px; flex: none; border-radius: 12px; background: var(--lavender); color: var(--purple); display: grid; place-items: center; }
-.directory-avatar svg, .directory-arrow svg { width: 19px; height: 19px; }
-.directory-details { flex: 1; min-width: 0; display: grid; }
-.directory-details strong { overflow-wrap: anywhere; }
-.directory-details small { color: var(--muted); font-size: 12px; }
-.directory-details em { font-size: 10px; font-style: normal; color: var(--purple-dark); background: var(--lavender); border-radius: 20px; padding: 3px 7px; margin-left: 4px; }
-.directory-arrow { color: var(--subtle); }
-.new-patient-form { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 2px; }
-.new-patient-form > div { display: flex; gap: 9px; }
-.new-patient-form input { min-width: 0; }
-.quick-symptoms { display: flex; gap: 5px; flex-wrap: wrap; margin: 0 0 8px; }
-.quick-symptoms button { border: 1px solid #e3dafb; color: var(--purple-dark); background: #f7f3ff; padding: 4px 8px; border-radius: 20px; font-size: 11px; }
-.quick-symptoms button:hover { background: var(--lavender); }
 body:not([data-view="overview"]) .pulse-hero,
-body:not([data-view="patients"]) .directory-panel,
-body:not([data-view="history"]) .history-tools { display: none; }
-body[data-view="patients"] #add-log, body[data-view="patients"] .metrics,
-body[data-view="patients"] .visual-grid, body[data-view="patients"] .history-panel,
-body[data-view="patients"] .page-footer { display: none; }
+body:not([data-view="history"]) .history-tools,
+body:not([data-view="visit"]) .visit-panel { display: none; }
 @media (max-width: 600px) {
   .pulse-hero { padding: 18px; }
   .hero-chart { flex-basis: 85px; }
@@ -233,9 +211,7 @@ body[data-view="patients"] .page-footer { display: none; }
 @media (max-width: 400px) {
   .hero-chart { display: none; }
   .nav a { gap: 4px; font-size: 11px; }
-  .new-patient-form > div { flex-direction: column; }
 }
-.new-patient-form > small { display: block; margin-top: 7px; color: var(--muted); font-size: 12px; }
 
 .weekly-summary { margin-bottom: 20px; }
 .weekly-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
@@ -294,3 +270,45 @@ body:not([data-view="overview"]) .weekly-summary { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .week-bar-track, .week-bar-track span { transition: none; }
 }
+
+.visit-panel { max-width: 1050px; }
+.visit-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.visit-heading p strong { color: var(--ink); }
+.visit-tools { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.visit-tools select { border: 1px solid var(--line); border-radius: 9px; padding: 10px; background: white; }
+.visit-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 22px 0; }
+.visit-stats > div { background: #f7f4ff; border: 1px solid #e8e0fa; border-radius: 12px; padding: 14px; display: grid; }
+.visit-stats span { color: var(--muted); font-size: 12px; }
+.visit-stats strong { font-size: 21px; letter-spacing: -.6px; color: var(--purple-dark); }
+.visit-panel h3 { font-size: 16px; margin: 18px 0 9px; }
+.visit-notes { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 5px; }
+.visit-notes label { font-size: 16px; }
+.visit-notes p { margin: 0 0 9px; }
+.visit-notes small { color: var(--muted); font-size: 11px; }
+.print-notes, .print-notes-heading { display: none; }
+@media (max-width: 480px) {
+  .visit-stats { gap: 6px; }
+  .visit-stats > div { padding: 8px; }
+  .visit-stats strong { font-size: 16px; }
+}
+@media print {
+  body[data-view="visit"] { background: white; color: black; }
+  body[data-view="visit"] .sidebar, body[data-view="visit"] .topbar,
+  body[data-view="visit"] .page-heading, body[data-view="visit"] .notice,
+  body[data-view="visit"] .pulse-hero, body[data-view="visit"] .weekly-summary,
+  body[data-view="visit"] .metrics, body[data-view="visit"] .visual-grid,
+  body[data-view="visit"] .history-panel, body[data-view="visit"] .page-footer,
+  body[data-view="visit"] .visit-tools, body[data-view="visit"] .visit-notes label,
+  body[data-view="visit"] .visit-notes p, body[data-view="visit"] .visit-notes textarea,
+  body[data-view="visit"] .visit-notes small, body[data-view="visit"] dialog,
+  body[data-view="visit"] #week-tooltip { display: none !important; }
+  body[data-view="visit"] .app-shell { display: block; }
+  body[data-view="visit"] .content { padding: 0; }
+  body[data-view="visit"] .visit-panel { border: 0; box-shadow: none; padding: 0; }
+  body[data-view="visit"] .table-wrap { overflow: visible; }
+  body[data-view="visit"] tr { break-inside: avoid; }
+  body[data-view="visit"] .print-notes, body[data-view="visit"] .print-notes-heading { display: block; }
+  body[data-view="visit"] .print-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+body[data-view="visit"] .metrics, body[data-view="visit"] .visual-grid,
+body[data-view="visit"] .history-panel { display: none; }
