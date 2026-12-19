@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7fb">
+  <title>HealthTrack · Patient workspace</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="HealthTrack home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M16 7h8v9h9v8h-9v9h-8v-9H7v-8h9z" fill="currentColor"/><path d="M10 21h7l2-5 3 9 2-4h6" stroke="#7453d3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span>HealthTrack<span class="brand-dot">.</span></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="nav" aria-label="Workspace navigation">
+        <a href="#overview" data-nav="overview"><span data-icon="grid"></span>Overview</a>
+        <a href="#history" data-nav="history"><span data-icon="clipboard"></span>Symptom log</a>
+        <a href="#trends" data-nav="trends"><span data-icon="chart"></span>Trends</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-rule"></div>
+        <button class="patient-switch" id="patient-switch" type="button">
+          <span class="avatar" data-icon="user"></span>
+          <span class="patient-text"><strong id="patient-name">Demo patient</strong><small id="patient-id">demo-patient</small></span>
+          <span class="switch-icon" data-icon="chevrons"></span>
+        </button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><span data-icon="right"></span><strong id="crumb">Overview</strong></div>
+        <div class="workspace-badge"><span class="status-dot"></span>Patient workspace</div>
+      </header>
+      <div class="content">
+        <div class="page-heading">
+          <div><div class="eyebrow"><span class="eyebrow-line"></span> PATIENT DASHBOARD</div>
+            <h1 id="page-title">Health overview</h1>
+            <p id="page-subtitle">A clear picture of your symptoms, all in one place.</p>
+          </div>
+          <button class="primary" id="add-log" type="button"><span data-icon="plus"></span>Log symptom</button>
+        </div>
+        <div id="page-error" class="notice error" role="alert" hidden></div>
+        <div id="toast" class="notice success" role="status" hidden></div>
+        <section class="metrics" id="metrics" aria-label="Summary metrics"></section>
+        <div class="visual-grid" id="visual-grid">
+          <section class="panel chart-panel" aria-labelledby="chart-title">
+            <div class="panel-heading">
+              <div><div class="section-kicker">ANALYTICS</div><h2 id="chart-title">Severity trends</h2><p>Daily average severity over time</p></div>
+              <span class="pill"><span data-icon="calendar"></span>Last 30 days</span>
+            </div>
+            <div id="chart" class="chart" aria-label="Daily average severity chart"></div>
+            <div class="chart-legend"><span class="legend-line"></span>Average severity <span class="legend-note">· Recorded days only</span></div>
+          </section>
+          <section class="panel breakdown-panel" aria-labelledby="breakdown-title">
+            <div class="section-kicker">DISTRIBUTION</div><h2 id="breakdown-title">Symptom breakdown</h2>
+            <p>Most logged symptoms</p>
+            <div id="breakdown" class="breakdown"></div>
+          </section>
+        </div>
+        <section class="panel history-panel" id="history-panel" aria-labelledby="history-title">
+          <div class="history-heading">
+            <div><div class="section-kicker">YOUR RECORDS</div><h2 id="history-title">Symptom history <span class="count" id="history-count">0</span></h2><p>Entries are shown from oldest to newest.</p></div>
+            <a href="#history" class="text-link" id="view-all">View all <span data-icon="arrow"></span></a>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Symptom</th><th>Severity</th><th>Date &amp; time</th></tr></thead><tbody id="log-rows"></tbody></table></div>
+        </section>
+        <footer class="page-footer">HealthTrack <span>·</span> Personal symptom journal</footer>
+      </div>
+    </main>
+  </div>
+  <dialog id="log-dialog">
+    <form id="log-form" novalidate>
+      <div class="dialog-heading"><div><div class="section-kicker">NEW ENTRY</div><h2>Log a symptom</h2></div><button class="icon-button" type="button" data-close="log-dialog" aria-label="Close"><span data-icon="close"></span></button></div>
+      <p class="dialog-intro">Record how you are feeling for your health timeline.</p>
+      <label for="description">Symptom description</label>
+      <textarea id="description" name="description" maxlength="500" rows="3" placeholder="e.g. Headache after lunch" required></textarea>
+      <div class="range-label"><label for="severity">Severity</label><output id="severity-value" for="severity">5 / 10</output></div>
+      <input id="severity" name="severity" type="range" min="1" max="10" step="1" value="5">
+      <div class="range-ends"><span>1 · Mild</span><span>10 · Severe</span></div>
+      <label for="entry-time">Date &amp; time</label>
+      <input id="entry-time" name="entry-time" type="datetime-local" required>
+      <div id="form-error" class="notice error" role="alert" hidden></div>
+      <div class="dialog-actions"><button class="secondary" type="button" data-close="log-dialog">Cancel</button><button class="primary" type="submit" id="save-log">Save entry</button></div>
+    </form>
+  </dialog>
+  <dialog id="patient-dialog">
+    <form id="patient-form">
+      <div class="dialog-heading"><div><div class="section-kicker">WORKSPACE</div><h2>Switch patient</h2></div><button class="icon-button" type="button" data-close="patient-dialog" aria-label="Close"><span data-icon="close"></span></button></div>
+      <p class="dialog-intro">Use a patient ID to view or start a separate local journal.</p>
+      <label for="new-patient">Patient ID</label>
+      <input id="new-patient" maxlength="80" required pattern="[A-Za-z0-9_-]+">
+      <div class="dialog-actions"><button class="secondary" type="button" data-close="patient-dialog">Cancel</button><button class="primary" type="submit">Open journal</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
