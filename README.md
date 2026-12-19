@@ -59,6 +59,42 @@ The logs response contains a `logs` array sorted by timestamp ascending, with ID
 
 ## Architecture and decisions
 
+### System overview
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI["HTML / CSS dashboard"]
+        JS["JavaScript · forms, charts, weekly summary"]
+        UI <--> JS
+    end
+    subgraph Local["Python application"]
+        HTTP["HTTP routes · server.py"]
+        Store["Validation and queries · store.py"]
+        Trends["Daily aggregation · daily_trends"]
+        HTTP <--> Store
+        HTTP --> Trends
+    end
+    DB[("SQLite · symptom_logs")]
+    JS <-->|"JSON over HTTP"| HTTP
+    Store <-->|"Read / write"| DB
+```
+
+The Python server serves the browser files and JSON API from the same origin. The browser submits entries and renders the returned history, charts, and weekly summary.
+
+### Request flow
+
+1. **Save a symptom** — the form sends `POST /api/logs`. The server validates the fields, converts the timestamp to UTC, and inserts the entry into SQLite. It returns the saved entry with status 201.
+2. **Load history** — `GET /api/patients/{id}/logs` returns that patient's entries ordered by timestamp and ID. The table displays them oldest first.
+3. **Explore trends** — `GET /api/patients/{id}/trends?days=30` groups entries by UTC day and returns each day's average severity. The browser draws the chart and calculates the seven-day summary from the history.
+4. **Browse journals** — `GET /api/patients` returns saved patient IDs, entry counts, and last update times.
+
+### Data model
+
+The `symptom_logs` table contains `id` (primary key), `patient_id`, `description`, `severity` (integer 1–10), `timestamp` (symptom time in UTC), and `created_at` (save time in UTC). The patient/time index supports chronological retrieval.
+
+### Project structure
+
 ```
 healthtrack/
   store.py       Validation, SQLite persistence, and daily aggregation
