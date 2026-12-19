@@ -168,6 +168,4 @@ Record your screen with your webcam on. Keep the narrated video under 10 minutes
 
 OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. For the directory and dashboard update, Codex also ran automated Chrome checks for search, journal selection, chart ranges, CSV export, and quick suggestions. The database migration was checked against a temporary legacy database. Codex added and tested the seven-day overview summary and verified its display in Chrome. Codex also added real HTTP and isolated browser smoke tests, including network and server failure feedback, and ran them locally. The assessment presenter should review the source and verify the walkthrough before recording.
 
-## Design references
 
-The appointment-report and pattern-visualization ideas were informed by [Bearable's symptom tracker](https://bearable.app/symptom-tracker/) and [CareClinic's symptom tracker](https://careclinic.io/symptom-tracker/). HealthTrack's weekly comparison is descriptive and does not provide medical advice.
