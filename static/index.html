@@ -7,6 +7,7 @@
   <title>HealthTrack · Patient workspace</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
+  <script src="/weekly.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -61,6 +62,13 @@
             <h2 id="pulse-title">Your journal pulse</h2><p id="pulse-description">Your recent entries will appear here.</p>
           </div>
           <div class="hero-chart"><div id="hero-sparkline"></div><span>7-day severity · recorded days</span></div>
+        </section>
+        <section class="panel weekly-summary" id="weekly-summary" aria-labelledby="weekly-title">
+          <div class="weekly-heading">
+            <div><div class="section-kicker">SEVEN-DAY REVIEW</div><h2 id="weekly-title">Weekly log summary</h2></div>
+            <span class="weekly-date" id="weekly-date"></span>
+          </div>
+          <div id="weekly-content" class="weekly-content"></div>
         </section>
         <section class="metrics" id="metrics" aria-label="Summary metrics"></section>
         <div class="visual-grid" id="visual-grid">

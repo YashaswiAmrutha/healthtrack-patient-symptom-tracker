@@ -26,6 +26,7 @@ python3 -m healthtrack.server --no-demo
 - Log a description, severity from 1 to 10, and date and time.
 - Review all entries oldest first, with the newest at the bottom. The overview shows the five most recent entries in chronological order.
 - View a line chart of daily average severity for 7, 30, or 90 UTC calendar days, along with a symptom frequency breakdown.
+- Review the **Weekly log summary** below the snapshot for entry count, average severity, most logged symptom, and daily activity across the last seven UTC calendar days.
 - See a weekly snapshot comparing the mean severity of entries in the last 7 UTC days with the previous 7 days when both periods have entries.
 - Search and filter the complete symptom history by severity, and export the matching rows as a CSV report.
 - Use quick symptom suggestions in the entry form.
@@ -66,6 +67,7 @@ static/
   index.html     Dashboard and dialogs
   styles.css     Responsive layout and component styles
   app.js         API calls, navigation, chart, and interface state
+  weekly.js      Seven-day summary calculations
 tests/
   test_store.py  Persistence, validation, and trend tests
   test_api.py    HTTP handler and response tests
@@ -84,6 +86,12 @@ tests/
 python3 -m unittest discover -s tests -v
 ```
 
+With Node.js 18 or newer, also run the weekly summary tests.
+
+```bash
+node --test tests/test_weekly.cjs
+```
+
 Tests cover five distinct timestamps, sorted retrieval, separate patient histories, persistence after reopening the database, invalid inputs, timezone normalization, daily averages, sample-data seeding, and HTTP handler responses, including directory counts, legacy database migration, and trend ranges. API tests invoke the HTTP handlers in memory without binding a port.
 
 ## Demo walkthrough
@@ -99,7 +107,7 @@ Record your screen with your webcam on. Keep the narrated video under 10 minutes
 
 ## AI usage
 
-OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. For the directory and dashboard update, Codex also ran automated Chrome checks for search, journal selection, chart ranges, CSV export, and quick suggestions. The database migration was checked against a temporary legacy database. The assessment presenter should review the source and verify the walkthrough before recording.
+OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. For the directory and dashboard update, Codex also ran automated Chrome checks for search, journal selection, chart ranges, CSV export, and quick suggestions. The database migration was checked against a temporary legacy database. Codex added and tested the seven-day overview summary and verified its display in Chrome. The assessment presenter should review the source and verify the walkthrough before recording.
 
 ## Design references
 

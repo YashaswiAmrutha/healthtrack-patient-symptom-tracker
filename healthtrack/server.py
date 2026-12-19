@@ -47,7 +47,7 @@ def make_handler(store):
                 except ValidationError as exc:
                     self.respond(400, {"error": str(exc)})
                 return
-            files = {"/": "index.html", "/app.js": "app.js", "/styles.css": "styles.css",
+            files = {"/": "index.html", "/app.js": "app.js", "/weekly.js": "weekly.js", "/styles.css": "styles.css",
                      "/favicon.svg": "favicon.svg"}
             if path in files:
                 file = STATIC / files[path]

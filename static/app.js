@@ -92,11 +92,11 @@ async function refresh() {
 
 function renderPulse() {
   const now = new Date();
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const today = utcDayStart(now);
   const recent = [], previous = [], buckets = Array.from({ length: 7 }, () => []);
   for (const log of logs) {
     const date = new Date(log.timestamp);
-    const day = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    const day = utcDayStart(date);
     const age = Math.round((today - day) / DAY);
     if (age >= 0 && age < 7) {
       recent.push(log.severity);
@@ -122,6 +122,35 @@ function renderPulse() {
     '<polyline points="' + points.map(p => p.join(",")).join(" ") +
     '" fill="none" stroke="#e6d9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
     points.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="#fff"/>').join("") + '</svg>' : "";
+}
+
+function renderWeeklySummary() {
+  const week = summarizeWeek(logs);
+  const dateLabel = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  const yearLabel = new Intl.DateTimeFormat(undefined, { year: "numeric", timeZone: "UTC" });
+  $("weekly-date").textContent = dateLabel.format(week.start) + " – " + dateLabel.format(week.end) +
+    ", " + yearLabel.format(week.end) + " · UTC";
+  const topLabel = week.top ? week.top.label : "—";
+  const topDetail = week.top
+    ? week.top.count + (week.top.count === 1 ? " entry" : " entries") +
+      (week.tiedTopCount > 1 ? " · tied with " + (week.tiedTopCount - 1) +
+        (week.tiedTopCount === 2 ? " other" : " others") : "")
+    : "No symptoms logged";
+  const maxCount = Math.max(1, ...week.daily.map(day => day.count));
+  const dayName = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
+  const bars = week.daily.map(day => {
+    const label = dateLabel.format(day.date) + ": " + day.count + (day.count === 1 ? " entry" : " entries");
+    return '<div class="week-bar" role="img" title="' + escapeHtml(label) + '" aria-label="' + escapeHtml(label) + '">' +
+      '<div class="week-bar-track"><span style="height:' + (day.count / maxCount * 100) + '%"></span></div>' +
+      '<small>' + escapeHtml(dayName.format(day.date)) + '</small></div>';
+  }).join("");
+  $("weekly-content").innerHTML =
+    '<div class="week-stat"><span>Entries logged</span><strong>' + week.count + '</strong><small>Last 7 days</small></div>' +
+    '<div class="week-stat"><span>Average severity</span><strong>' +
+      (week.average === null ? "—" : week.average.toFixed(1) + '<i> / 10</i>') + '</strong><small>Across entries</small></div>' +
+    '<div class="week-stat"><span>Most logged symptom</span><strong class="week-symptom">' + escapeHtml(topLabel) +
+      '</strong><small>' + escapeHtml(topDetail) + '</small></div>' +
+    '<div class="week-activity"><span>Daily activity</span><div class="week-bars">' + bars + '</div></div>';
 }
 
 function renderMetrics() {
@@ -226,6 +255,7 @@ function renderHistory() {
 }
 function render() {
   renderPulse();
+  renderWeeklySummary();
   renderMetrics();
   renderChart();
   renderBreakdown();
