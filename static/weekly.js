@@ -10,7 +10,7 @@ function summarizeWeek(logs, now = new Date()) {
   const end = utcDayStart(now);
   const start = end - 6 * dayMs;
   const daily = Array.from({ length: 7 }, (_, i) => ({
-    date: start + i * dayMs, count: 0
+    date: start + i * dayMs, count: 0, entries: []
   }));
   const entries = logs.filter(log => {
     const day = utcDayStart(new Date(log.timestamp));
@@ -22,6 +22,7 @@ function summarizeWeek(logs, now = new Date()) {
   for (const log of entries) {
     const index = (utcDayStart(new Date(log.timestamp)) - start) / dayMs;
     daily[index].count++;
+    daily[index].entries.push(log);
     total += log.severity;
     if (!peak || log.severity >= peak.severity) peak = log;
     const key = log.description.toLocaleLowerCase();

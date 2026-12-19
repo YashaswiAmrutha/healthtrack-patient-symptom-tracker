@@ -53,6 +53,18 @@ async function run() {
     }
     await page.waitForFunction(() => document.querySelector(".metric-value")?.textContent === "5");
     assert.equal(await page.locator(".week-bar").count(), 7);
+    const todayBar = page.locator(".week-bar").last();
+    await todayBar.hover();
+    await page.locator("#week-tooltip").waitFor({ state: "visible" });
+    assert.match(await page.locator("#week-tooltip-content").innerText(), /Headache/);
+    assert.match(await page.locator("#week-tooltip-content").innerText(), /1\/10/);
+    await todayBar.click();
+    assert.equal(await page.locator("#week-tooltip").getAttribute("role"), "dialog");
+    await page.keyboard.press("Escape");
+    await page.locator("#week-tooltip").waitFor({ state: "hidden" });
+    await page.locator(".week-bar").first().focus();
+    assert.match(await page.locator("#week-tooltip-content").innerText(), /No symptoms/);
+    await page.keyboard.press("Escape");
     const response = await page.request.get(base + "/api/patients/test-patient/logs");
     const logs = (await response.json()).logs;
     assert.equal(logs.length, 5);

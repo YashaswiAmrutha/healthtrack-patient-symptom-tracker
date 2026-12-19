@@ -43,6 +43,10 @@ let toastTimer;
 let directory = [];
 let directoryVersion = 0;
 const DAY = 86400000;
+let weekDays = [];
+let activeWeekBar = null;
+let weekPinned = false;
+let weekHideTimer;
 
 function setNotice(element, message) {
   element.textContent = message || "";
@@ -126,6 +130,8 @@ function renderPulse() {
 
 function renderWeeklySummary() {
   const week = summarizeWeek(logs);
+  closeWeekTooltip();
+  weekDays = week.daily;
   const dateLabel = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
   const yearLabel = new Intl.DateTimeFormat(undefined, { year: "numeric", timeZone: "UTC" });
   $("weekly-date").textContent = dateLabel.format(week.start) + " – " + dateLabel.format(week.end) +
@@ -138,11 +144,12 @@ function renderWeeklySummary() {
     : "No symptoms logged";
   const maxCount = Math.max(1, ...week.daily.map(day => day.count));
   const dayName = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
-  const bars = week.daily.map(day => {
+  const bars = week.daily.map((day, index) => {
     const label = dateLabel.format(day.date) + ": " + day.count + (day.count === 1 ? " entry" : " entries");
-    return '<div class="week-bar" role="img" title="' + escapeHtml(label) + '" aria-label="' + escapeHtml(label) + '">' +
-      '<div class="week-bar-track"><span style="height:' + (day.count / maxCount * 100) + '%"></span></div>' +
-      '<small>' + escapeHtml(dayName.format(day.date)) + '</small></div>';
+    return '<button type="button" class="week-bar" data-day="' + index + '" aria-label="' + escapeHtml(label) +
+      '" aria-expanded="false" aria-controls="week-tooltip">' +
+      '<span class="week-bar-track"><span style="height:' + (day.count / maxCount * 100) + '%"></span></span>' +
+      '<small>' + escapeHtml(dayName.format(day.date)) + '</small></button>';
   }).join("");
   $("weekly-content").innerHTML =
     '<div class="week-stat"><span>Entries logged</span><strong>' + week.count + '</strong><small>Last 7 days</small></div>' +
@@ -150,7 +157,76 @@ function renderWeeklySummary() {
       (week.average === null ? "—" : week.average.toFixed(1) + '<i> / 10</i>') + '</strong><small>Across entries</small></div>' +
     '<div class="week-stat"><span>Most logged symptom</span><strong class="week-symptom">' + escapeHtml(topLabel) +
       '</strong><small>' + escapeHtml(topDetail) + '</small></div>' +
-    '<div class="week-activity"><span>Daily activity</span><div class="week-bars">' + bars + '</div></div>';
+    '<div class="week-activity"><span>Daily activity</span><div class="week-bars">' + bars +
+      '</div><small class="week-hint">Hover or tap a day for details</small></div>';
+}
+
+function closeWeekTooltip(restoreFocus = false) {
+  clearTimeout(weekHideTimer);
+  const bar = activeWeekBar;
+  if (restoreFocus && bar && bar.isConnected) bar.focus();
+  if (bar) {
+    bar.setAttribute("aria-expanded", "false");
+    bar.removeAttribute("aria-describedby");
+    bar.classList.remove("is-active");
+  }
+  activeWeekBar = null;
+  weekPinned = false;
+  $("week-tooltip").hidden = true;
+  $("week-tooltip-close").hidden = true;
+  $("week-tooltip").setAttribute("role", "tooltip");
+}
+
+function positionWeekTooltip() {
+  if (!activeWeekBar || !activeWeekBar.isConnected) return;
+  const tip = $("week-tooltip");
+  const anchor = activeWeekBar.getBoundingClientRect();
+  if (anchor.bottom < 0 || anchor.top > window.innerHeight) { closeWeekTooltip(); return; }
+  const box = tip.getBoundingClientRect();
+  const margin = 12, gap = 9;
+  const left = Math.max(margin, Math.min(anchor.left + anchor.width / 2 - box.width / 2,
+    window.innerWidth - box.width - margin));
+  const above = anchor.top - box.height - gap;
+  const top = above >= margin ? above : Math.min(anchor.bottom + gap, window.innerHeight - box.height - margin);
+  tip.style.left = left + "px";
+  tip.style.top = Math.max(margin, top) + "px";
+}
+
+function showWeekTooltip(bar) {
+  clearTimeout(weekHideTimer);
+  if (weekPinned && activeWeekBar !== bar) return;
+  if (activeWeekBar === bar) return;
+  closeWeekTooltip();
+  const day = weekDays[Number(bar.dataset.day)];
+  if (!day) return;
+  activeWeekBar = bar;
+  bar.classList.add("is-active");
+  bar.setAttribute("aria-expanded", "true");
+  bar.setAttribute("aria-describedby", "week-tooltip");
+  const date = new Intl.DateTimeFormat(undefined, {
+    weekday: "long", month: "short", day: "numeric", timeZone: "UTC"
+  }).format(day.date);
+  const time = new Intl.DateTimeFormat(undefined, {
+    hour: "numeric", minute: "2-digit", timeZone: "UTC"
+  });
+  const entries = [...day.entries].reverse().map(log => {
+    const level = log.severity >= 7 ? "high" : log.severity >= 4 ? "moderate" : "low";
+    return '<div class="tip-entry"><div><strong>' + escapeHtml(log.description) + '</strong><small>' +
+      escapeHtml(time.format(new Date(log.timestamp))) + ' UTC</small></div><span class="severity-tag ' +
+      level + '">' + log.severity + '/10</span></div>';
+  }).join("");
+  $("week-tooltip-content").innerHTML = '<div class="tip-kicker">DAILY LOG</div><strong class="tip-date">' +
+    escapeHtml(date) + '</strong><div class="tip-count">' + day.count +
+    (day.count === 1 ? " entry recorded" : " entries recorded") + ' · UTC</div>' +
+    (entries ? '<div class="tip-entries">' + entries + '</div>' :
+      '<div class="tip-empty">No symptoms recorded on this day.</div>');
+  $("week-tooltip").hidden = false;
+  positionWeekTooltip();
+}
+
+function scheduleWeekClose() {
+  clearTimeout(weekHideTimer);
+  if (!weekPinned) weekHideTimer = setTimeout(() => closeWeekTooltip(), 180);
 }
 
 function renderMetrics() {
@@ -424,6 +500,54 @@ document.querySelectorAll("[data-symptom]").forEach(button => {
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => $(button.dataset.close).close());
 });
+
+const weekContent = $("weekly-content");
+const weekTooltip = $("week-tooltip");
+const weekBarFrom = target => target instanceof Element ? target.closest(".week-bar") : null;
+weekContent.addEventListener("pointerover", event => {
+  const bar = weekBarFrom(event.target);
+  if (bar && event.pointerType !== "touch") showWeekTooltip(bar);
+});
+weekContent.addEventListener("pointerout", event => {
+  const bar = weekBarFrom(event.target);
+  if (bar && !bar.contains(event.relatedTarget)) scheduleWeekClose();
+});
+weekContent.addEventListener("focusin", event => {
+  const bar = weekBarFrom(event.target);
+  if (bar) showWeekTooltip(bar);
+});
+weekContent.addEventListener("focusout", event => {
+  if (weekBarFrom(event.target) && !weekTooltip.contains(event.relatedTarget)) scheduleWeekClose();
+});
+weekContent.addEventListener("click", event => {
+  const bar = weekBarFrom(event.target);
+  if (!bar) return;
+  if (weekPinned && activeWeekBar === bar) { closeWeekTooltip(); return; }
+  weekPinned = false;
+  showWeekTooltip(bar);
+  weekPinned = true;
+  weekTooltip.setAttribute("role", "dialog");
+  weekTooltip.setAttribute("aria-label", "Daily symptom details");
+  $("week-tooltip-close").hidden = false;
+  positionWeekTooltip();
+  if (event.detail === 0) $("week-tooltip-close").focus();
+});
+weekTooltip.addEventListener("pointerenter", () => clearTimeout(weekHideTimer));
+weekTooltip.addEventListener("pointerleave", scheduleWeekClose);
+$("week-tooltip-close").addEventListener("click", () => closeWeekTooltip(true));
+document.addEventListener("click", event => {
+  if (activeWeekBar && !activeWeekBar.contains(event.target) && !weekTooltip.contains(event.target)) closeWeekTooltip();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && activeWeekBar) {
+    event.preventDefault();
+    closeWeekTooltip(weekPinned);
+  }
+});
+window.addEventListener("resize", positionWeekTooltip);
+window.addEventListener("scroll", event => {
+  if (event.target !== weekTooltip) positionWeekTooltip();
+}, true);
 
 updatePatientLabel();
 navigate();

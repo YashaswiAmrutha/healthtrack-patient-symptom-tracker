@@ -26,7 +26,7 @@ python3 -m healthtrack.server --no-demo
 - Log a description, severity from 1 to 10, and date and time.
 - Review all entries oldest first, with the newest at the bottom. The overview shows the five most recent entries in chronological order.
 - View a line chart of daily average severity for 7, 30, or 90 UTC calendar days, along with a symptom frequency breakdown.
-- Review the **Weekly log summary** below the snapshot for entry count, average severity, most logged symptom, and daily activity across the last seven UTC calendar days.
+- Review the **Weekly log summary** below the snapshot for entry count, average severity, most logged symptom, and daily activity across the last seven UTC calendar days. Hover, focus, or tap a daily bar to see that day's recorded symptoms, severity scores, and times in UTC.
 - See a weekly snapshot comparing the mean severity of entries in the last 7 UTC days with the previous 7 days when both periods have entries.
 - Search and filter the complete symptom history by severity, and export the matching rows as a CSV report.
 - Use quick symptom suggestions in the entry form.
@@ -139,7 +139,7 @@ For real HTTP integration checks, run the following. This starts a temporary loc
 python3 -m unittest discover -s tests -p integration_http.py -v
 ```
 
-An optional browser smoke test exercises the interface, including failed submissions. It requires Playwright and Chromium. Install them locally if you want to run it:
+An optional browser smoke test exercises the interface, including daily tooltips and failed submissions. It requires Playwright and Chromium. Install them locally if you want to run it:
 
 ```bash
 npm install --no-save --package-lock=false playwright
