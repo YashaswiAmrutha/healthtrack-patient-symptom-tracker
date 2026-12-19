@@ -55,7 +55,7 @@ curl 'http://127.0.0.1:8000/api/patients/patient-1/trends?days=30'
 curl http://127.0.0.1:8000/api/patients
 ```
 
-The logs response contains a `logs` array sorted by timestamp ascending, with ID as the tie-breaker. An unknown patient returns an empty array. The directory response contains a `patients` array with `patient_id`, `entry_count`, and `last_updated`, ordered by latest save. The trends endpoint accepts `days=7`, `30`, or `90` and defaults to 30. Its response contains a `days` array with `date`, `average`, and `count` for each recorded UTC day in the last 30 days. Days without entries are omitted.
+The logs response contains a `logs` array sorted by timestamp ascending, with ID as the tie-breaker. An unknown patient returns an empty array. The directory response contains a `patients` array with `patient_id`, `entry_count`, and `last_updated`, ordered by latest save. The trends endpoint accepts `days=7`, `30`, or `90` and defaults to 30. Its response contains a `days` array with `date`, `average`, and `count` for each recorded UTC day in the selected range. Days without entries are omitted.
 
 ## Architecture and decisions
 
@@ -71,6 +71,11 @@ static/
 tests/
   test_store.py  Persistence, validation, and trend tests
   test_api.py    HTTP handler and response tests
+  test_weekly.cjs  Seven-day calculations
+  integration_http.py  Real HTTP smoke tests
+  browser_smoke.cjs  Optional browser smoke test
+docs/
+  demo-guide.md  Recording outline and submission checklist
 ```
 
 - **SQLite** provides persistent storage with a small setup footprint. A patient/time index supports ordered history queries.
@@ -92,9 +97,27 @@ With Node.js 18 or newer, also run the weekly summary tests.
 node --test tests/test_weekly.cjs
 ```
 
+For real HTTP integration checks, run the following. This starts a temporary local server with an isolated database.
+
+```bash
+python3 -m unittest discover -s tests -p integration_http.py -v
+```
+
+An optional browser smoke test exercises the interface, including failed submissions. It requires Playwright and Chromium. Install them locally if you want to run it:
+
+```bash
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node tests/browser_smoke.cjs
+```
+
+Alternatively, set `CHROME_PATH` to an installed Chrome executable. The browser test starts a temporary server and removes its temporary database after the run.
+
 Tests cover five distinct timestamps, sorted retrieval, separate patient histories, persistence after reopening the database, invalid inputs, timezone normalization, daily averages, sample-data seeding, and HTTP handler responses, including directory counts, legacy database migration, and trend ranges. API tests invoke the HTTP handlers in memory without binding a port.
 
 ## Demo walkthrough
+
+See [the recording guide](docs/demo-guide.md) for a timed narration and submission checklist.
 
 1. Open the sample dashboard and explain the summary cards and 30-day chart.
 2. Open **Log symptom**, try saving an empty description, then enter a symptom and save it.
@@ -107,7 +130,7 @@ Record your screen with your webcam on. Keep the narrated video under 10 minutes
 
 ## AI usage
 
-OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. For the directory and dashboard update, Codex also ran automated Chrome checks for search, journal selection, chart ranges, CSV export, and quick suggestions. The database migration was checked against a temporary legacy database. Codex added and tested the seven-day overview summary and verified its display in Chrome. The assessment presenter should review the source and verify the walkthrough before recording.
+OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. For the directory and dashboard update, Codex also ran automated Chrome checks for search, journal selection, chart ranges, CSV export, and quick suggestions. The database migration was checked against a temporary legacy database. Codex added and tested the seven-day overview summary and verified its display in Chrome. Codex also added real HTTP and isolated browser smoke tests, including network and server failure feedback, and ran them locally. The assessment presenter should review the source and verify the walkthrough before recording.
 
 ## Design references
 

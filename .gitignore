@@ -8,3 +8,5 @@ data/
 .coverage
 work/
 outputs/
+
+node_modules/
