@@ -1,0 +1,97 @@
+# HealthTrack
+
+A local patient symptom journal for recording symptoms, reviewing chronological history, and viewing daily severity trends. Built for the AidenAI assessment using Python, SQLite, and browser-native HTML, CSS, and JavaScript.
+
+## Run locally
+
+Requirements: Python 3.10 or newer and a modern browser. No package installation is needed.
+
+```bash
+python3 -m healthtrack.server
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Stop the server with Ctrl+C.
+
+The first run creates `data/healthtrack.sqlite3` and seeds the **demo-patient** journal with 12 fictional entries relative to the current date. Data persists across restarts. Use the patient selector at the bottom of the sidebar to open a different journal. An unknown ID starts with an empty history.
+
+Optional arguments
+
+```bash
+python3 -m healthtrack.server --port 8080 --db data/alternate.sqlite3
+python3 -m healthtrack.server --no-demo
+```
+
+## Features
+
+- Log a description, severity from 1 to 10, and date and time.
+- Review all entries oldest first, with the newest at the bottom. The overview shows the five most recent entries in chronological order.
+- View a line chart of daily average severity for the last 30 UTC calendar days, along with a symptom frequency breakdown.
+- Switch between patient IDs for separate local histories.
+- See validation messages for incomplete entries and feedback when requests fail.
+
+## API
+
+### Create an entry
+
+`POST /api/logs` accepts JSON with `patient_id`, `description`, `severity`, and an optional timezone-aware ISO 8601 `timestamp`. The server uses the current UTC time when the timestamp is omitted.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/logs \
+  -H 'Content-Type: application/json' \
+  -d '{"patient_id":"patient-1","description":"Headache","severity":5,"timestamp":"2026-12-18T09:00:00Z"}'
+```
+
+A successful response has status 201 and contains a `message` and the saved `log`. Invalid input returns status 400 with an `error` message. Descriptions must contain 1–500 characters after trimming. Severity must be an integer from 1 to 10. Patient IDs accept letters, numbers, hyphens, and underscores, up to 80 characters.
+
+### Read a patient's entries
+
+```bash
+curl http://127.0.0.1:8000/api/patients/patient-1/logs
+curl http://127.0.0.1:8000/api/patients/patient-1/trends
+```
+
+The logs response contains a `logs` array sorted by timestamp ascending, with ID as the tie-breaker. An unknown patient returns an empty array. The trends response contains a `days` array with `date`, `average`, and `count` for each recorded UTC day in the last 30 days. Days without entries are omitted.
+
+## Architecture and decisions
+
+```
+healthtrack/
+  store.py       Validation, SQLite persistence, and daily aggregation
+  server.py      HTTP routing, JSON responses, and static files
+static/
+  index.html     Dashboard and dialogs
+  styles.css     Responsive layout and component styles
+  app.js         API calls, navigation, chart, and interface state
+tests/
+  test_store.py  Persistence, validation, and trend tests
+  test_api.py    HTTP handler and response tests
+```
+
+- **SQLite** provides persistent storage with a small setup footprint. A patient/time index supports ordered history queries.
+- **UTC storage** makes timestamp ordering consistent across time zones. The table displays timestamps in the browser's local time zone. The chart groups by UTC day.
+- **Daily averages** use only recorded entries. The chart connects observed days, and its points expose the date, average, and entry count on hover.
+- **Native browser components** keep the interface dependency-free. The server and UI share a single origin.
+- **Assessment scope** is a local, single-user demonstration. Patient IDs organize records and do not establish identity. The app has no authentication or deployment configuration and should not be used with real patient information.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Tests cover five distinct timestamps, sorted retrieval, separate patient histories, persistence after reopening the database, invalid inputs, timezone normalization, daily averages, sample-data seeding, and HTTP handler responses. API tests invoke the HTTP handlers in memory without binding a port.
+
+## Demo walkthrough
+
+1. Open the sample dashboard and explain the summary cards and 30-day chart.
+2. Open **Log symptom**, try saving an empty description, then enter a symptom and save it.
+3. Open **Symptom log** to show the complete chronological table.
+4. Switch to a new patient ID to demonstrate the empty state, then switch back.
+5. Run the tests or show the API responses above.
+6. Spend 1–2 minutes on `store.py` and `server.py`, explaining validation, UTC normalization, ordered queries, and daily aggregation.
+
+Record your screen with your webcam on. Keep the narrated video under 10 minutes and 250 MB.
+
+## AI usage
+
+OpenAI Codex assisted with the application structure, Python backend, HTML/CSS/JavaScript interface, automated tests, and this documentation. Codex ran the unit tests and JavaScript syntax check, inspected the dashboard in Chrome, and exercised empty-form feedback, patient switching, and saving a fictional entry. The assessment presenter should review the source and verify the walkthrough before recording.
